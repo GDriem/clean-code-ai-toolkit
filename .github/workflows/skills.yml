@@ -1,0 +1,93 @@
+name: skills
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate skills (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate (bash)
+        if: runner.os != 'Windows'
+        run: bash scripts/validate-skills.sh
+      - name: Validate (PowerShell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/validate-skills.ps1
+
+  installer:
+    name: Installer smoke test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bash installer
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="$(mktemp -d)"
+          mkdir -p "$target/api" "$target/.claude/skills/clean-code"
+          echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>' > "$target/api/Api.csproj"
+          echo 'user-owned' > "$target/.claude/skills/clean-code/SKILL.md"
+
+          bash scripts/install.sh --target "$target" --bundle backend --tech auto --with-agents-md --dry-run
+          test ! -d "$target/.agents" || { echo "dry-run wrote files"; exit 1; }
+
+          bash scripts/install.sh --target "$target" --bundle backend --tech auto --with-agents-md
+          test -f "$target/.agents/skills/modern-dotnet/SKILL.md"
+          grep -q 'user-owned' "$target/.claude/skills/clean-code/SKILL.md"
+
+          out="$(bash scripts/install.sh --target "$target" --bundle backend --tech auto --with-agents-md)"
+          echo "$out"
+          echo "$out" | grep -q 'Summary: 0 installed, 0 updated'
+
+          bash scripts/install.sh --target "$target" --uninstall --with-agents-md
+          test ! -e "$target/.agents"
+          test ! -e "$target/AGENTS.md"
+          grep -q 'user-owned' "$target/.claude/skills/clean-code/SKILL.md"
+
+      - name: PowerShell installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = Join-Path $env:RUNNER_TEMP 'fake-project'
+          New-Item -ItemType Directory -Force "$target/api", "$target/.claude/skills/clean-code" | Out-Null
+          '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>' | Set-Content "$target/api/Api.csproj"
+          'user-owned' | Set-Content "$target/.claude/skills/clean-code/SKILL.md"
+
+          ./scripts/install.ps1 -Target $target -Bundle backend -Tech auto -WithAgentsMd -DryRun
+          if (Test-Path "$target/.agents") { throw 'dry-run wrote files' }
+
+          ./scripts/install.ps1 -Target $target -Bundle backend -Tech auto -WithAgentsMd
+          if (-not (Test-Path "$target/.agents/skills/modern-dotnet/SKILL.md")) { throw 'modern-dotnet not installed' }
+
+          $out = ./scripts/install.ps1 -Target $target -Bundle backend -Tech auto -WithAgentsMd 6>&1 | Out-String
+          $out
+          if ($out -notmatch 'Summary: 0 installed, 0 updated') { throw 'second run was not idempotent' }
+
+          # Cross-shell: bash must see the PowerShell install as unchanged (same content hash).
+          $bashOut = bash scripts/install.sh --target $target.Replace('\', '/') --bundle backend --tech auto | Out-String
+          $bashOut
+          if ($bashOut -notmatch 'Summary: 0 installed, 0 updated') { throw 'bash and PowerShell hashes differ' }
+
+          ./scripts/install.ps1 -Target $target -Uninstall -WithAgentsMd
+          if (Test-Path "$target/.agents") { throw 'uninstall left files' }
+          if ((Get-Content "$target/.claude/skills/clean-code/SKILL.md") -ne 'user-owned') { throw 'user file modified' }

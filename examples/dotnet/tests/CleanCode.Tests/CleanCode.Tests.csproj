@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>CleanCode.Tests</RootNamespace>
+    <!-- Tests intentionally exercise the "Before" code, including obsolete-style APIs. -->
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CleanCode.Before\CleanCode.Before.csproj" />
+    <ProjectReference Include="..\..\src\CleanCode.After\CleanCode.After.csproj" />
+    <ProjectReference Include="..\..\src\CleanCode.Api\CleanCode.Api.csproj" />
+  </ItemGroup>
+
+</Project>

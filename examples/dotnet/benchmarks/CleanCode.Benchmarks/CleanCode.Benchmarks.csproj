@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>CleanCode.Benchmarks</RootNamespace>
+    <!-- BenchmarkDotNet requires public, non-sealed benchmark classes.
+         CA1707: benchmark methods are named Before_X / After_X so result tables read like the slides. -->
+    <NoWarn>$(NoWarn);CA1515;CA1822;CA1852;CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CleanCode.Before\CleanCode.Before.csproj" />
+    <ProjectReference Include="..\..\src\CleanCode.After\CleanCode.After.csproj" />
+  </ItemGroup>
+
+</Project>

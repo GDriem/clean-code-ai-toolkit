@@ -1,0 +1,44 @@
+name: dotnet-examples
+
+on:
+  push:
+    branches: [main]
+    paths: ['examples/dotnet/**', '.github/workflows/dotnet.yml']
+  pull_request:
+    paths: ['examples/dotnet/**', '.github/workflows/dotnet.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: examples/dotnet
+
+jobs:
+  build-test:
+    name: Build, format, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: examples/dotnet/global.json
+
+      - name: Restore
+        run: dotnet restore CleanCode.slnx
+
+      - name: Build (warnings as errors outside the intentional "Before" project)
+        run: dotnet build CleanCode.slnx --no-restore -c Release
+
+      - name: Format check
+        run: dotnet format CleanCode.slnx --verify-no-changes --no-restore --exclude src/CleanCode.Before
+
+      - name: Test
+        run: dotnet test --solution CleanCode.slnx --no-build -c Release
+
+      - name: Vulnerable dependencies
+        run: |
+          dotnet list CleanCode.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q -i "has the following vulnerable packages" vulnerable.txt; then exit 1; fi

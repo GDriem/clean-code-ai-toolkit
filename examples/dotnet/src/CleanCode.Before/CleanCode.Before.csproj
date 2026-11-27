@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    "Before" code is intentionally problematic for teaching purposes.
+    It must compile and behave deterministically so tests can compare it with "After",
+    but analyzer warnings are not escalated to errors here.
+  -->
+  <PropertyGroup>
+    <RootNamespace>CleanCode.Before</RootNamespace>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AnalysisLevel>none</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <NoWarn>$(NoWarn);CS8618;CS8600;CS8602;CS8603;CS8604;CS8625;CS0168;CS0219;CS1998</NoWarn>
+  </PropertyGroup>
+
+</Project>

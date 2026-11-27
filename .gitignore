@@ -1,0 +1,25 @@
+# .NET
+bin/
+obj/
+artifacts/
+TestResults/
+BenchmarkDotNet.Artifacts/
+*.user
+*.suo
+.vs/
+.idea/
+*.DotSettings.user
+
+# Node / Python (evaluation fixtures)
+node_modules/
+.venv/
+__pycache__/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Installer backups when testing locally
+.clean-code-ai-toolkit-backups/
