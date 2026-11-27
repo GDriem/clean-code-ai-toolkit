@@ -118,7 +118,7 @@ detect_tech() { # dir -> newline separated tech skill names
 agent_dirs() { # base -> unique list of skill dirs
   local base="$1" a list=()
   IFS=',' read -r -a requested <<<"$AGENTS"
-  for a in "${requested[@]}"; do
+  for a in ${requested[@]+"${requested[@]}"}; do
     a="$(echo "$a" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
     case "$a" in
       all) list+=(".claude/skills" ".agents/skills") ;;  # Claude Code + (Codex, Copilot, Cursor)
@@ -130,7 +130,7 @@ agent_dirs() { # base -> unique list of skill dirs
       *) echo "Unknown agent '$a'. Use: all, claude, copilot, codex, cursor, agents." >&2; exit 2 ;;
     esac
   done
-  printf '%s\n' "${list[@]}" | awk '!seen[$0]++' | while IFS= read -r d; do printf '%s/%s\n' "$base" "$d"; done
+  printf '%s\n' ${list[@]+"${list[@]}"} | awk '!seen[$0]++' | while IFS= read -r d; do printf '%s/%s\n' "$base" "$d"; done
 }
 
 # ---------- selection ----------
@@ -151,7 +151,7 @@ done < <(available_skills)
 
 extra=()
 IFS=',' read -r -a tech_items <<<"$TECH"
-for t in "${tech_items[@]}"; do
+for t in ${tech_items[@]+"${tech_items[@]}"}; do
   t="$(echo "$t" | tr -d '[:space:]')"; [[ -n "$t" ]] || continue
   if [[ $t == auto ]]; then
     [[ $SCOPE == user ]] && { echo "--tech auto requires --scope project" >&2; exit 2; }
@@ -161,7 +161,7 @@ for t in "${tech_items[@]}"; do
   else extra+=("$t"); fi
 done
 IFS=',' read -r -a skill_items <<<"$SKILLS"
-for s in "${skill_items[@]}"; do s="$(echo "$s" | tr -d '[:space:]')"; [[ -n "$s" ]] && extra+=("$s"); done
+for s in ${skill_items[@]+"${skill_items[@]}"}; do s="$(echo "$s" | tr -d '[:space:]')"; [[ -n "$s" ]] && extra+=("$s"); done
 for s in "${extra[@]+"${extra[@]}"}"; do
   [[ $s == dotnet ]] && s=modern-dotnet
   [[ -n "$(skill_path "$s")" ]] || { echo "Unknown skill '$s'. Run with --list to see available skills." >&2; exit 2; }
