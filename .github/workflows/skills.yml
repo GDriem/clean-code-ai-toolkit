@@ -63,6 +63,28 @@ jobs:
           test ! -e "$target/AGENTS.md"
           grep -q 'user-owned' "$target/.claude/skills/clean-code/SKILL.md"
 
+      - name: Bash installer handles spaced paths and validates agents
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          source="$work/toolkit source"
+          target="$work/project target"
+          mkdir -p "$source/scripts" "$source/skills/technologies" "$target"
+          cp VERSION "$source/"
+          cp scripts/install.sh "$source/scripts/"
+          cp -R skills/technologies/nodejs "$source/skills/technologies/"
+          printf '{\n  "engines": {\n    "node": "*"\n  }\n}\n' > "$target/package.json"
+
+          if bash "$source/scripts/install.sh" --target "$target" --bundle none --tech auto --agent codex,invalid; then
+            echo 'invalid agent was accepted'
+            exit 1
+          fi
+          test ! -d "$target/.agents"
+          bash "$source/scripts/install.sh" --target "$target" --bundle none --tech auto --agent codex
+          cmp "$source/skills/technologies/nodejs/SKILL.md" "$target/.agents/skills/nodejs/SKILL.md"
+
       - name: PowerShell installer
         if: runner.os == 'Windows'
         shell: pwsh

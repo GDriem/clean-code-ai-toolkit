@@ -91,7 +91,9 @@ available_skills() {
 
 trim_trailing_blank() { awk '{ line[NR] = $0 } NF { last = NR } END { for (i = 1; i <= last; i++) print line[i] }'; }
 
-skill_path() { available_skills | awk -v n="$1" '$1==n {print $3}'; }
+skill_path() {
+  available_skills | awk -v n="$1" '$1==n {sub(/^[^ ]+ [^ ]+ /, ""); print}'
+}
 
 detect_tech() { # dir -> newline separated tech skill names
   local dir="$1" files
@@ -109,7 +111,14 @@ detect_tech() { # dir -> newline separated tech skill names
       grep -Eq '"react"[[:space:]]*:' "$pkg" && echo react
       grep -Eq '"@angular/core"[[:space:]]*:' "$pkg" && echo angular
       grep -Eq '"vue"[[:space:]]*:' "$pkg" && echo vue
-      grep -Eq '"(express|fastify|koa|hono|@nestjs/core)"[[:space:]]*:|"node"[[:space:]]*:[[:space:]]*"[<>=~^0-9]' "$pkg" && echo nodejs
+      awk '
+        { json = json $0 "\n" }
+        END {
+          json = tolower(json)
+          exit !(json ~ /"(express|fastify|koa|hono|@nestjs\/core)"[[:space:]]*:/ ||
+                 json ~ /"engines"[[:space:]]*:[[:space:]]*\{[^}]*"node"/)
+        }
+      ' "$pkg" && echo nodejs
     done < <(grep -E '/package\.json$' <<<"$files" || true)
     true # a non-matching grep above must not fail the pipeline (set -o pipefail)
   } | awk '!seen[$0]++'
@@ -130,7 +139,7 @@ agent_dirs() { # base -> unique list of skill dirs
       *) echo "Unknown agent '$a'. Use: all, claude, copilot, codex, cursor, agents." >&2; exit 2 ;;
     esac
   done
-  printf '%s\n' ${list[@]+"${list[@]}"} | awk '!seen[$0]++' | while IFS= read -r d; do printf '%s/%s\n' "$base" "$d"; done
+  printf '%s\n' ${list[@]+"${list[@]}"} | awk 'NF && !seen[$0]++' | while IFS= read -r d; do printf '%s/%s\n' "$base" "$d"; done
 }
 
 # ---------- selection ----------
@@ -175,11 +184,13 @@ selected=("${deduped[@]+"${deduped[@]}"}")
 mode="install"; [[ $UNINSTALL -eq 1 ]] && mode="uninstall"
 # Uninstall without an explicit --agent cleans every known agent folder.
 [[ $UNINSTALL -eq 1 && $AGENTS_SET -eq 0 ]] && AGENTS="claude,copilot,codex,cursor"
+target_dirs="$(agent_dirs "$BASE")"
 echo "clean-code-ai-toolkit $VERSION | $mode | scope=$SCOPE | base=$BASE"
 
 installed=0; updated=0; unchanged=0; skipped=0; removed=0
 
 while IFS= read -r dir; do
+  [[ -n "$dir" ]] || continue
   printf '\n%s\n' "$dir"
   if [[ $UNINSTALL -eq 1 ]]; then
     [[ -d "$dir" ]] || { say "=" "nothing installed here"; continue; }
@@ -227,7 +238,7 @@ while IFS= read -r dir; do
       replace) say "~" "$name replaced (previous folder backed up)"; updated=$((updated+1)) ;;
     esac
   done
-done < <(agent_dirs "$BASE")
+done <<<"$target_dirs"
 
 # ---------- AGENTS.md block ----------
 if [[ $WITH_AGENTS_MD -eq 1 && $SCOPE == project ]]; then
